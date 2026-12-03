@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alder · 재고 확인</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:            #f6f2ea;
+    --surface-1:     #ffffff;
+    --surface-2:     #fbf8f3;
+    --border:        #e7e0d4;
+    --border-strong: #d6ccbb;
+    --text-primary:  #1f1d1a;
+    --text-secondary:#6b645a;
+    --text-muted:    #948b7e;
+    --accent:        #2f5d4a;   /* Alder green – brand + chart series */
+    --accent-soft:   #e3ece6;
+    --accent-ink:    #ffffff;
+    --grid:          #efe9de;
+    --series-1:      #2f7a5c;
+    --series-1-hover:#245f48;
+    --good:          #1f7a3a;
+    --good-bg:       #e5f3e8;
+    --warning:       #8a5a00;
+    --warning-bg:    #fdf1d6;
+    --critical:      #b42318;
+    --critical-bg:   #fde8e6;
+    --shadow:        0 1px 2px rgba(40,30,15,.04), 0 6px 24px rgba(40,30,15,.06);
+    --radius:        14px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif KR", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg:#14130f; --surface-1:#1c1b17; --surface-2:#22211c; --border:#2e2c26; --border-strong:#3c3931;
+      --text-primary:#efebe3; --text-secondary:#a9a194; --text-muted:#7d766a;
+      --accent:#7fbf9f; --accent-soft:#233a30; --accent-ink:#0f1a14; --grid:#2a2823;
+      --series-1:#4fa883; --series-1-hover:#6cc19c;
+      --good:#6fd08a; --good-bg:#18301f; --warning:#f0bd4f; --warning-bg:#352a12; --critical:#ff8a80; --critical-bg:#3a1c19;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#14130f; --surface-1:#1c1b17; --surface-2:#22211c; --border:#2e2c26; --border-strong:#3c3931;
+    --text-primary:#efebe3; --text-secondary:#a9a194; --text-muted:#7d766a;
+    --accent:#7fbf9f; --accent-soft:#233a30; --accent-ink:#0f1a14; --grid:#2a2823;
+    --series-1:#4fa883; --series-1-hover:#6cc19c;
+    --good:#6fd08a; --good-bg:#18301f; --warning:#f0bd4f; --warning-bg:#352a12; --critical:#ff8a80; --critical-bg:#3a1c19;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  /* Header */
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 22px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 11px; background: var(--accent);
+    display: grid; place-items: center; color: var(--accent-ink);
+  }
+  .brand h1 { font-family: var(--serif); font-weight: 600; font-size: 24px; letter-spacing: .01em; margin: 0; line-height: 1.1; }
+  .brand p { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .top-right { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 13px; }
+  .icon-btn {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); }
+
+  /* Stat tiles */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  .stat {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: 12.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .stat .value { font-family: var(--serif); font-size: 30px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .stat .sub { font-size: 12px; color: var(--text-muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .card-head { padding: 18px 20px 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .card-head h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0; }
+  .card-head .meta { font-size: 12.5px; color: var(--text-secondary); }
+
+  /* Toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 20px 16px; align-items: center; }
+  .search {
+    flex: 1 1 240px; display: flex; align-items: center; gap: 8px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; height: 40px;
+  }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search svg { color: var(--text-muted); flex: none; }
+  .search input { border: 0; outline: 0; background: transparent; color: inherit; font: inherit; width: 100%; }
+  .search kbd { font-family: var(--sans); font-size: 11px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; }
+  select.cat {
+    height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    color: inherit; font: inherit; padding: 0 34px 0 12px; cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23948b7e' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px 0 10px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: pointer;
+    user-select: none; font-size: 14px; white-space: nowrap;
+  }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch { width: 32px; height: 18px; border-radius: 99px; background: var(--border-strong); position: relative; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .toggle input:checked + .switch { background: var(--critical); }
+  .toggle input:checked + .switch::after { transform: translateX(14px); }
+  .toggle input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .toggle .count { font-size: 12px; font-weight: 600; color: var(--critical); background: var(--critical-bg); border-radius: 99px; padding: 1px 8px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-top: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  thead th {
+    text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary); letter-spacing: .02em;
+    padding: 11px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  thead th button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  thead th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  thead th .arrow { opacity: .35; font-size: 10px; }
+  thead th[aria-sort="ascending"] .arrow, thead th[aria-sort="descending"] .arrow { opacity: 1; color: var(--accent); }
+  th.num, td.num { text-align: right; }
+  th.num button { flex-direction: row-reverse; }
+  tbody td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover { background: var(--surface-2); }
+  .prod { display: flex; align-items: center; gap: 12px; }
+  .thumb { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 17px; background: var(--accent-soft); flex: none; }
+  .prod .name { font-weight: 550; }
+  .prod .sku { font-size: 12px; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cat-pill { font-size: 12.5px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
+  .qty { font-weight: 600; }
+  .qty-bar { display: block; height: 4px; border-radius: 2px; background: var(--grid); margin-top: 5px; width: 72px; margin-left: auto; overflow: hidden; }
+  .qty-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--text-muted); }
+  .qty-bar.low > i { background: var(--warning); }
+  .qty-bar.out > i { background: var(--critical); }
+  .status { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 3px 9px 3px 7px; border-radius: 99px; white-space: nowrap; }
+  .status.ok { color: var(--good); background: var(--good-bg); }
+  .status.low { color: var(--warning); background: var(--warning-bg); }
+  .status.out { color: var(--critical); background: var(--critical-bg); }
+  mark { background: #f7e08a; color: inherit; border-radius: 3px; padding: 0 1px; }
+  :root[data-theme="dark"] mark { background: #5c4a12; }
+  @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) mark { background: #5c4a12; } }
+
+  .empty { padding: 48px 20px; text-align: center; color: var(--text-secondary); display: none; }
+  .empty.show { display: block; }
+  .empty strong { display: block; font-family: var(--serif); font-size: 17px; color: var(--text-primary); margin-bottom: 4px; }
+  .link-btn { all: unset; color: var(--accent); cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Chart */
+  .chart { padding: 4px 20px 18px; }
+  .bar-row {
+    display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 10px;
+    padding: 6px 6px; margin: 0 -6px; border-radius: 8px; cursor: pointer; position: relative;
+    background: none; border: 0; width: calc(100% + 12px); font: inherit; color: inherit; text-align: left;
+  }
+  .bar-row:hover, .bar-row:focus-visible { background: var(--surface-2); outline: none; }
+  .bar-row.active { background: var(--accent-soft); }
+  .bar-row.dim { opacity: .45; }
+  .bar-label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-row.active .bar-label { color: var(--text-primary); font-weight: 600; }
+  .bar-track { height: 18px; position: relative; background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px); background-size: 25% 100%; }
+  .bar-fill {
+    position: absolute; left: 0; top: 2px; bottom: 2px; background: var(--series-1);
+    border-radius: 0 4px 4px 0; transition: width .35s cubic-bezier(.2,.7,.2,1), background .1s; min-width: 2px;
+  }
+  .bar-row:hover .bar-fill { background: var(--series-1-hover); }
+  .bar-value { font-size: 13px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .axis { display: grid; grid-template-columns: 74px 1fr 44px; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .axis .ticks { display: flex; justify-content: space-between; }
+  .chart-note { font-size: 12px; color: var(--text-muted); padding: 12px 20px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-start; }
+
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 10; background: var(--text-primary); color: var(--surface-1);
+    font-size: 12.5px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18);
+    opacity: 0; transform: translateY(4px); transition: opacity .1s, transform .1s; min-width: 150px;
+  }
+  .tooltip.show { opacity: 1; transform: none; }
+  .tooltip b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .tooltip .row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+  .tooltip .row span:first-child { opacity: .7; }
+
+  .side { display: grid; gap: 18px; }
+  .alerts { list-style: none; margin: 0; padding: 0 12px 12px; }
+  .alerts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 8px; border-top: 1px solid var(--border); font-size: 13.5px; }
+  .alerts li:first-child { border-top: 0; }
+  .alerts .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .alerts .ok-msg { color: var(--text-secondary); padding: 10px 8px 14px; }
+
+  footer { margin-top: 28px; color: var(--text-muted); font-size: 12px; text-align: center; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 960px) {
+    .grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 20px 14px 48px; }
+    .top-right .date { display: none; }
+    .stat .value { font-size: 24px; }
+    .col-cat, .col-price { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22V12"/><path d="M12 12c0-4 2.5-7.5 6-9-0.5 4.5-2.5 8-6 9Z"/><path d="M12 15c0-3-2-5.5-5-6.5.3 3.5 2 6 5 6.5Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Alder</h1>
+        <p>매장 재고 확인 · 홈 &amp; 리빙</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="date" id="today"></span>
+      <button class="icon-btn" id="themeBtn" aria-label="테마 전환" title="라이트/다크 전환">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="재고 요약">
+    <div class="stat"><div class="label">전체 상품</div><div class="value" id="sItems">–</div><div class="sub" id="sCats"></div></div>
+    <div class="stat"><div class="label">총 재고 수량</div><div class="value" id="sUnits">–</div><div class="sub">모든 상품 합계</div></div>
+    <div class="stat"><div class="label">재고 자산 가치</div><div class="value" id="sValue">–</div><div class="sub">수량 × 판매가</div></div>
+    <div class="stat"><div class="label"><span class="dot" style="background:var(--critical)"></span>주의 필요</div><div class="value" id="sLow">–</div><div class="sub" id="sLowSub"></div></div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="invTitle">
+      <div class="card-head">
+        <h2 id="invTitle">재고 목록</h2>
+        <span class="meta" id="resultMeta" aria-live="polite"></span>
+      </div>
+      <div class="toolbar">
+        <label class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span class="sr-only">상품 검색</span>
+          <input id="q" type="search" placeholder="상품명, SKU, 카테고리 검색…" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+        <label class="sr-only" for="cat">카테고리</label>
+        <select id="cat" class="cat"></select>
+        <label class="toggle">
+          <input type="checkbox" id="lowOnly">
+          <span class="switch" aria-hidden="true"></span>
+          재고 부족만
+          <span class="count" id="lowCount"></span>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-key="name" aria-sort="none"><button>상품 <span class="arrow">▲</span></button></th>
+              <th data-key="category" class="col-cat" aria-sort="none"><button>카테고리 <span class="arrow">▲</span></button></th>
+              <th data-key="qty" class="num" aria-sort="none"><button>재고 <span class="arrow">▲</span></button></th>
+              <th data-key="price" class="num col-price" aria-sort="none"><button>가격 <span class="arrow">▲</span></button></th>
+              <th data-key="status" aria-sort="none"><button>상태 <span class="arrow">▲</span></button></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty">
+          <strong>일치하는 상품이 없습니다</strong>
+          검색어나 필터를 바꿔 보세요. <button class="link-btn" id="resetBtn">필터 초기화</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-labelledby="chartTitle">
+        <div class="card-head">
+          <h2 id="chartTitle">카테고리별 재고</h2>
+          <span class="meta">단위: 개</span>
+        </div>
+        <div class="chart" id="chart" role="group" aria-label="카테고리별 재고 수량 막대 차트"></div>
+        <div class="chart-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+          막대를 클릭하면 해당 카테고리로 목록이 필터링됩니다.
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="alertTitle">
+        <div class="card-head">
+          <h2 id="alertTitle">발주 필요</h2>
+          <span class="meta">기준: <span id="thLabel"></span>개 이하</span>
+        </div>
+        <ul class="alerts" id="alerts"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer>Alder Home Goods · 샘플 데이터로 구성된 데모입니다.</footer>
+</div>
+
+<div class="tooltip" id="tip" role="tooltip"></div>
+
+<script>
+(() => {
+  const LOW_THRESHOLD = 10;
+
+  const PRODUCTS = [
+    { sku: "ALD-KT-101", name: "무쇠 더치오븐 24cm",      category: "주방",   qty: 14, price: 129000, icon: "🍲" },
+    { sku: "ALD-KT-102", name: "올리브우드 도마",          category: "주방",   qty: 6,  price: 48000,  icon: "🪵" },
+    { sku: "ALD-KT-103", name: "세라믹 머그 4P 세트",       category: "주방",   qty: 42, price: 36000,  icon: "☕" },
+    { sku: "ALD-KT-104", name: "린넨 키친 타월",           category: "주방",   qty: 0,  price: 15000,  icon: "🧺" },
+    { sku: "ALD-BD-201", name: "워싱 린넨 이불 커버 (Q)",   category: "침구",   qty: 9,  price: 189000, icon: "🛏️" },
+    { sku: "ALD-BD-202", name: "구스 다운 베개",           category: "침구",   qty: 23, price: 79000,  icon: "☁️" },
+    { sku: "ALD-BD-203", name: "와플 니트 블랭킷",         category: "침구",   qty: 17, price: 68000,  icon: "🧶" },
+    { sku: "ALD-BA-301", name: "터키시 코튼 배스 타월",     category: "욕실",   qty: 56, price: 32000,  icon: "🛁" },
+    { sku: "ALD-BA-302", name: "규조토 발매트",            category: "욕실",   qty: 4,  price: 29000,  icon: "🟫" },
+    { sku: "ALD-BA-303", name: "트래버틴 비누 받침",        category: "욕실",   qty: 31, price: 19000,  icon: "🧼" },
+    { sku: "ALD-LV-401", name: "울 블렌드 쿠션 커버",       category: "리빙",   qty: 27, price: 39000,  icon: "🛋️" },
+    { sku: "ALD-LV-402", name: "라탄 수납 바스켓 (L)",      category: "리빙",   qty: 8,  price: 54000,  icon: "🧺" },
+    { sku: "ALD-LV-403", name: "핸드메이드 세라믹 화병",     category: "리빙",   qty: 12, price: 62000,  icon: "🏺" },
+    { sku: "ALD-LV-404", name: "오크 원목 사이드 테이블",    category: "리빙",   qty: 3,  price: 245000, icon: "🪑" },
+    { sku: "ALD-LT-501", name: "린넨 셰이드 테이블 램프",    category: "조명",   qty: 11, price: 98000,  icon: "💡" },
+    { sku: "ALD-LT-502", name: "소이 캔들 · 시더우드",      category: "조명",   qty: 64, price: 26000,  icon: "🕯️" },
+    { sku: "ALD-LT-503", name: "황동 캔들 홀더",           category: "조명",   qty: 0,  price: 34000,  icon: "🕯️" },
+    { sku: "ALD-GD-601", name: "테라코타 화분 18cm",        category: "가드닝", qty: 38, price: 22000,  icon: "🪴" },
+    { sku: "ALD-GD-602", name: "스테인리스 물뿌리개",       category: "가드닝", qty: 7,  price: 45000,  icon: "💧" },
+    { sku: "ALD-GD-603", name: "가드닝 캔버스 앞치마",      category: "가드닝", qty: 19, price: 38000,  icon: "🧑‍🌾" },
+  ];
+  const CATEGORIES = [...new Set(PRODUCTS.map(p => p.category))];
+
+  const statusOf = q => q === 0 ? "out" : q <= LOW_THRESHOLD ? "low" : "ok";
+  const STATUS = {
+    out: { label: "품절",     rank: 0, icon: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' },
+    low: { label: "재고 부족", rank: 1, icon: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/></svg>' },
+    ok:  { label: "정상",     rank: 2, icon: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>' },
+  };
+
+  const won = n => "₩" + n.toLocaleString("ko-KR");
+  const num = n => n.toLocaleString("ko-KR");
+  const esc = s => s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const highlight = (text, q) => {
+    if (!q) return esc(text);
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return esc(text);
+    return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+  };
+
+  const $ = id => document.getElementById(id);
+  const state = { q: "", cat: "all", lowOnly: false, sort: { key: "status", dir: 1 } };
+
+  // ---------- Static summary ----------
+  $("today").textContent = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+  $("thLabel").textContent = LOW_THRESHOLD;
+  const lowItems = PRODUCTS.filter(p => statusOf(p.qty) !== "ok");
+  const outCount = PRODUCTS.filter(p => p.qty === 0).length;
+  $("sItems").textContent = num(PRODUCTS.length);
+  $("sCats").textContent = `${CATEGORIES.length}개 카테고리`;
+  $("sUnits").textContent = num(PRODUCTS.reduce((s, p) => s + p.qty, 0));
+  const totalValue = PRODUCTS.reduce((s, p) => s + p.qty * p.price, 0);
+  $("sValue").textContent = "₩" + (totalValue / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 0 }) + "만";
+  $("sLow").textContent = num(lowItems.length);
+  $("sLowSub").textContent = `품절 ${outCount} · 부족 ${lowItems.length - outCount}`;
+  $("lowCount").textContent = lowItems.length;
+
+  const sel = $("cat");
+  sel.innerHTML = `<option value="all">전체 카테고리</option>` + CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+
+  // Alerts list
+  const alertList = [...lowItems].sort((a, b) => a.qty - b.qty);
+  $("alerts").innerHTML = alertList.length
+    ? alertList.map(p => {
+        const s = statusOf(p.qty);
+        return `<li><span>${esc(p.name)}</span><span class="status ${s}">${STATUS[s].icon}<span class="n">${p.qty}</span></span></li>`;
+      }).join("")
+    : `<li class="ok-msg">모든 상품의 재고가 충분합니다.</li>`;
+
+  // ---------- Filtering ----------
+  function filtered({ ignoreCat = false } = {}) {
+    const q = state.q.trim().toLowerCase();
+    return PRODUCTS.filter(p => {
+      if (!ignoreCat && state.cat !== "all" && p.category !== state.cat) return false;
+      if (state.lowOnly && statusOf(p.qty) === "ok") return false;
+      if (q && !(p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+
+  function sorted(list) {
+    const { key, dir } = state.sort;
+    const val = p => key === "status" ? STATUS[statusOf(p.qty)].rank * 1000 + p.qty : p[key];
+    return [...list].sort((a, b) => {
+      const va = val(a), vb = val(b);
+      const r = typeof va === "string" ? va.localeCompare(vb, "ko") : va - vb;
+      return r * dir;
+    });
+  }
+
+  const maxQty = Math.max(...PRODUCTS.map(p => p.qty));
+
+  function renderTable() {
+    const list = sorted(filtered());
+    const q = state.q.trim();
+    $("rows").innerHTML = list.map(p => {
+      const s = statusOf(p.qty);
+      const pct = Math.max(p.qty / maxQty * 100, p.qty ? 3 : 0);
+      return `<tr>
+        <td><div class="prod"><span class="thumb" aria-hidden="true">${p.icon}</span>
+          <div><div class="name">${highlight(p.name, q)}</div><div class="sku">${highlight(p.sku, q)}</div></div></div></td>
+        <td class="col-cat"><span class="cat-pill">${highlight(p.category, q)}</span></td>
+        <td class="num"><span class="qty">${num(p.qty)}</span><span class="qty-bar ${s === "ok" ? "" : s}" aria-hidden="true"><i style="width:${pct}%"></i></span></td>
+        <td class="num col-price">${won(p.price)}</td>
+        <td><span class="status ${s}">${STATUS[s].icon}${STATUS[s].label}</span></td>
+      </tr>`;
+    }).join("");
+    $("empty").classList.toggle("show", list.length === 0);
+    $("resultMeta").textContent = `${list.length} / ${PRODUCTS.length}개 상품`;
+
+    document.querySelectorAll("thead th").forEach(th => {
+      th.setAttribute("aria-sort", th.dataset.key === state.sort.key ? (state.sort.dir === 1 ? "ascending" : "descending") : "none");
+      th.querySelector(".arrow").textContent = th.dataset.key === state.sort.key && state.sort.dir === -1 ? "▼" : "▲";
+    });
+  }
+
+  // ---------- Chart ----------
+  // Chart reflects search + low-stock filter, but not the category filter
+  // (so every category stays visible and clickable).
+  // Axis top = 4 × a "nice" step (1, 2, 2.5, 5 × 10^n), so all five ticks are round integers.
+  function niceMax(v) {
+    const raw = Math.max(v, 1) / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw && Number.isInteger(st)) || Math.ceil(raw);
+    return step * 4;
+  }
+
+  function renderChart() {
+    const list = filtered({ ignoreCat: true });
+    const data = CATEGORIES.map(c => {
+      const items = list.filter(p => p.category === c);
+      return {
+        cat: c,
+        units: items.reduce((s, p) => s + p.qty, 0),
+        count: items.length,
+        low: items.filter(p => statusOf(p.qty) !== "ok").length,
+        value: items.reduce((s, p) => s + p.qty * p.price, 0),
+      };
+    });
+    const top = niceMax(Math.max(...data.map(d => d.units)));
+    const chart = $("chart");
+    chart.innerHTML = data.map(d => {
+      const active = state.cat === d.cat;
+      const dim = state.cat !== "all" && !active;
+      return `<button class="bar-row ${active ? "active" : ""} ${dim ? "dim" : ""}" data-cat="${esc(d.cat)}"
+          aria-pressed="${active}" aria-label="${esc(d.cat)}: ${d.units}개, 상품 ${d.count}종, 재고 부족 ${d.low}종">
+        <span class="bar-label">${esc(d.cat)}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${d.units / top * 100}%;${d.units ? "" : "min-width:0"}"></span></span>
+        <span class="bar-value">${num(d.units)}</span>
+      </button>`;
+    }).join("") + `<div class="axis" aria-hidden="true"><span></span><span class="ticks">${[0, 1, 2, 3, 4].map(i => `<span>${num(Math.round(top * i / 4))}</span>`).join("")}</span><span></span></div>`;
+
+    chart.querySelectorAll(".bar-row").forEach((el, i) => {
+      const d = data[i];
+      el.addEventListener("click", () => setCat(state.cat === d.cat ? "all" : d.cat));
+      el.addEventListener("mouseenter", e => showTip(e, d));
+      el.addEventListener("mousemove", moveTip);
+      el.addEventListener("mouseleave", hideTip);
+      el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); showTip({ clientX: r.left + r.width / 2, clientY: r.top }, d); });
+      el.addEventListener("blur", hideTip);
+    });
+  }
+
+  const tip = $("tip");
+  function showTip(e, d) {
+    tip.innerHTML = `<b>${esc(d.cat)}</b>
+      <div class="row"><span>재고 수량</span><span>${num(d.units)}개</span></div>
+      <div class="row"><span>상품 수</span><span>${d.count}종</span></div>
+      <div class="row"><span>재고 부족</span><span>${d.low}종</span></div>
+      <div class="row"><span>재고 가치</span><span>${won(d.value)}</span></div>`;
+    tip.classList.add("show");
+    moveTip(e);
+  }
+  function moveTip(e) {
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX - w / 2, y = e.clientY - h - 14;
+    x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+    if (y < 8) y = e.clientY + 18;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.classList.remove("show"); }
+
+  // ---------- Wiring ----------
+  function render() { hideTip(); renderTable(); renderChart(); }
+  function setCat(c) { state.cat = c; sel.value = c; render(); }
+
+  $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
+  sel.addEventListener("change", e => setCat(e.target.value));
+  $("lowOnly").addEventListener("change", e => { state.lowOnly = e.target.checked; render(); });
+  $("resetBtn").addEventListener("click", () => {
+    state.q = ""; $("q").value = ""; state.lowOnly = false; $("lowOnly").checked = false; setCat("all");
+  });
+  document.querySelectorAll("thead th button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.parentElement.dataset.key;
+      state.sort = state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: 1 };
+      renderTable();
+    });
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
+    if (e.key === "Escape" && document.activeElement === $("q")) { state.q = ""; $("q").value = ""; render(); }
+  });
+
+  // Theme toggle (respects OS preference until the user chooses)
+  $("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const isDark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = isDark ? "light" : "dark";
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
