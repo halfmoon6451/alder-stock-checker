@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alder · 팁 계산기</title>
+<style>
+  /* Design tokens — identical to index.html */
+  :root {
+    color-scheme: light;
+    --bg:            #f6f2ea;
+    --surface-1:     #ffffff;
+    --surface-2:     #fbf8f3;
+    --border:        #e7e0d4;
+    --border-strong: #d6ccbb;
+    --text-primary:  #1f1d1a;
+    --text-secondary:#6b645a;
+    --text-muted:    #948b7e;
+    --accent:        #2f5d4a;
+    --accent-soft:   #e3ece6;
+    --accent-ink:    #ffffff;
+    --grid:          #efe9de;
+    --good:          #1f7a3a;
+    --good-bg:       #e5f3e8;
+    --warning:       #8a5a00;
+    --warning-bg:    #fdf1d6;
+    --critical:      #b42318;
+    --critical-bg:   #fde8e6;
+    --shadow:        0 1px 2px rgba(40,30,15,.04), 0 6px 24px rgba(40,30,15,.06);
+    --radius:        14px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif KR", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg:#14130f; --surface-1:#1c1b17; --surface-2:#22211c; --border:#2e2c26; --border-strong:#3c3931;
+      --text-primary:#efebe3; --text-secondary:#a9a194; --text-muted:#7d766a;
+      --accent:#7fbf9f; --accent-soft:#233a30; --accent-ink:#0f1a14; --grid:#2a2823;
+      --good:#6fd08a; --good-bg:#18301f; --warning:#f0bd4f; --warning-bg:#352a12; --critical:#ff8a80; --critical-bg:#3a1c19;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#14130f; --surface-1:#1c1b17; --surface-2:#22211c; --border:#2e2c26; --border-strong:#3c3931;
+    --text-primary:#efebe3; --text-secondary:#a9a194; --text-muted:#7d766a;
+    --accent:#7fbf9f; --accent-soft:#233a30; --accent-ink:#0f1a14; --grid:#2a2823;
+    --good:#6fd08a; --good-bg:#18301f; --warning:#f0bd4f; --warning-bg:#352a12; --critical:#ff8a80; --critical-bg:#3a1c19;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text-primary); font-family: var(--sans);
+    font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  /* Header (same as index.html) */
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 22px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); }
+  .brand h1 { font-family: var(--serif); font-weight: 600; font-size: 24px; letter-spacing: .01em; margin: 0; line-height: 1.1; }
+  .brand p { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .top-right { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 13px; }
+  .nav-link { color: var(--text-secondary); text-decoration: none; border: 1px solid var(--border); background: var(--surface-1); border-radius: 10px; height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+  .nav-link:hover { border-color: var(--border-strong); color: var(--text-primary); }
+  .icon-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { border-color: var(--border-strong); }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .card-head { padding: 18px 20px 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .card-head h2 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0; }
+  .card-head .meta { font-size: 12.5px; color: var(--text-secondary); }
+  .card-body { padding: 0 20px 22px; }
+
+  /* Form */
+  .field { margin-top: 18px; }
+  .field:first-child { margin-top: 0; }
+  .field > .lbl { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+  .input {
+    display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .input.invalid { border-color: var(--critical); box-shadow: 0 0 0 3px var(--critical-bg); }
+  .input .unit { color: var(--text-muted); font-size: 15px; flex: none; }
+  .input input {
+    border: 0; outline: 0; background: transparent; color: inherit; width: 100%;
+    font-family: var(--serif); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  }
+  .input input::placeholder { color: var(--text-muted); font-weight: 400; }
+  .hint { font-size: 12.5px; color: var(--text-muted); margin-top: 6px; min-height: 19px; }
+  .hint.err { color: var(--critical); display: flex; align-items: center; gap: 5px; }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg button {
+    height: 52px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-primary); font: inherit; cursor: pointer; display: grid; place-items: center; line-height: 1.15;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .seg button b { font-family: var(--serif); font-size: 19px; font-weight: 600; }
+  .seg button span { font-size: 11.5px; color: var(--text-muted); }
+  .seg button:hover { border-color: var(--border-strong); }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .seg button[aria-pressed="true"] span { color: var(--accent-ink); opacity: .8; }
+  .seg button:focus-visible, .stepper button:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; }
+  .stepper button {
+    height: 52px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-primary); font-size: 22px; cursor: pointer; display: grid; place-items: center;
+  }
+  .stepper button:hover:not(:disabled) { border-color: var(--border-strong); }
+  .stepper button:disabled { opacity: .4; cursor: not-allowed; }
+  .stepper .input { justify-content: center; }
+  .stepper .input input { text-align: center; width: 4ch; flex: none; }
+
+  /* Results */
+  .hero { padding: 22px 20px; margin: 0 20px; border-radius: 12px; background: var(--accent-soft); }
+  .hero .lbl { font-size: 13px; color: var(--text-secondary); display: flex; justify-content: space-between; }
+  .hero .value { font-family: var(--serif); font-size: 44px; font-weight: 600; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--text-primary); word-break: break-all; }
+  .hero .sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; min-height: 19px; }
+  .rows { list-style: none; margin: 8px 0 0; padding: 0 20px 6px; }
+  .rows li { display: flex; justify-content: space-between; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .rows li:last-child { border-bottom: 0; }
+  .rows .k { color: var(--text-secondary); font-size: 14px; }
+  .rows .v { font-weight: 600; }
+  .rows li.total .k { color: var(--text-primary); font-weight: 600; }
+  .rows li.total .v { font-family: var(--serif); font-size: 24px; }
+  .breakdown { height: 8px; border-radius: 4px; overflow: hidden; display: flex; gap: 2px; margin: 4px 20px 20px; background: var(--surface-1); }
+  .breakdown i { display: block; height: 100%; transition: flex-grow .3s cubic-bezier(.2,.7,.2,1); }
+  .breakdown .b-price { background: var(--border-strong); border-radius: 4px 0 0 4px; }
+  .breakdown .b-tip { background: var(--accent); border-radius: 0 4px 4px 0; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); padding: 0 20px 18px; margin-top: -10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* Self-check */
+  .checks-card { margin-top: 18px; }
+  .summary { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 99px; }
+  .status { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 3px 9px 3px 7px; border-radius: 99px; white-space: nowrap; }
+  .pass { color: var(--good); background: var(--good-bg); }
+  .fail { color: var(--critical); background: var(--critical-bg); }
+  .table-wrap { overflow-x: auto; border-top: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  thead th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary); letter-spacing: .02em; padding: 11px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody td { padding: 11px 16px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 14px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--surface-2); }
+  td.idx { color: var(--text-muted); width: 44px; }
+  td.detail { color: var(--text-secondary); font-size: 13px; }
+  td.detail code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .link-btn { all: unset; color: var(--accent); cursor: pointer; font-weight: 600; font-size: 13px; }
+
+  footer { margin-top: 28px; color: var(--text-muted); font-size: 12px; text-align: center; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) {
+    .wrap { padding: 20px 14px 48px; }
+    .top-right .date { display: none; }
+    .hero .value { font-size: 36px; }
+    .detail { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22V12"/><path d="M12 12c0-4 2.5-7.5 6-9-0.5 4.5-2.5 8-6 9Z"/><path d="M12 15c0-3-2-5.5-5-6.5.3 3.5 2 6 5 6.5Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Alder</h1>
+        <p>팁 계산기 · 더치페이</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="date" id="today"></span>
+      <a class="nav-link" href="index.html">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        재고 확인
+      </a>
+      <button class="icon-btn" id="themeBtn" aria-label="테마 전환" title="라이트/다크 전환">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="inTitle">
+      <div class="card-head">
+        <h2 id="inTitle">계산 정보</h2>
+        <span class="meta">원 단위 · 팁은 반올림</span>
+      </div>
+      <div class="card-body">
+        <div class="field">
+          <label class="lbl" for="price">금액 (팁 제외)</label>
+          <div class="input" id="priceBox">
+            <span class="unit">₩</span>
+            <input id="price" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="58,000" aria-describedby="priceHint">
+          </div>
+          <div class="hint" id="priceHint"></div>
+        </div>
+
+        <div class="field" role="group" aria-labelledby="tipLbl">
+          <span class="lbl" id="tipLbl">팁 비율</span>
+          <div class="seg" id="tipSeg">
+            <button type="button" data-pct="10" aria-pressed="false"><b>10%</b><span>기본</span></button>
+            <button type="button" data-pct="15" aria-pressed="true"><b>15%</b><span>좋음</span></button>
+            <button type="button" data-pct="20" aria-pressed="false"><b>20%</b><span>훌륭함</span></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="lbl" for="people">인원수</label>
+          <div class="stepper">
+            <button type="button" id="minus" aria-label="인원 줄이기">−</button>
+            <div class="input" id="peopleBox">
+              <input id="people" type="text" inputmode="numeric" autocomplete="off" value="2" aria-describedby="peopleHint">
+              <span class="unit">명</span>
+            </div>
+            <button type="button" id="plus" aria-label="인원 늘리기">+</button>
+          </div>
+          <div class="hint" id="peopleHint"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="outTitle">
+      <div class="card-head">
+        <h2 id="outTitle">계산 결과</h2>
+        <span class="meta" id="outMeta"></span>
+      </div>
+      <div class="hero" aria-live="polite">
+        <div class="lbl"><span>1인당 낼 금액</span><span id="heroPeople"></span></div>
+        <div class="value" id="perPerson">–</div>
+        <div class="sub" id="perNote"></div>
+      </div>
+      <ul class="rows">
+        <li><span class="k">금액 (팁 제외)</span><span class="v" id="rPrice">–</span></li>
+        <li><span class="k" id="rTipLbl">팁</span><span class="v" id="rTip">–</span></li>
+        <li><span class="k">1인당 팁</span><span class="v" id="rTipPer">–</span></li>
+        <li class="total"><span class="k">총 금액</span><span class="v" id="rTotal">–</span></li>
+      </ul>
+      <div class="breakdown" aria-hidden="true"><i class="b-price" id="bPrice" style="flex-grow:1"></i><i class="b-tip" id="bTip" style="flex-grow:0"></i></div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--border-strong)"></i>금액</span>
+        <span><i style="background:var(--accent)"></i>팁</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card checks-card" aria-labelledby="chkTitle">
+    <div class="card-head">
+      <h2 id="chkTitle">계산 검사</h2>
+      <span style="display:flex;gap:12px;align-items:center">
+        <span class="summary" id="chkSummary"></span>
+        <button class="link-btn" id="rerun">다시 실행</button>
+      </span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>검사 항목</th><th class="detail">세부 내용</th><th>결과</th></tr></thead>
+        <tbody id="chkRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Alder Home Goods · 팁 계산기</footer>
+</div>
+
+<script>
+(() => {
+  // ================= Core logic (pure, tested below) =================
+  const TIP_OPTIONS = [10, 15, 20];
+  const MAX_PRICE = 1_000_000_000_000; // 1조 원
+  const MAX_PEOPLE = 100;
+
+  /** Parses a won amount. Accepts digits with optional thousands commas/spaces. */
+  function parseWon(raw) {
+    const s = String(raw ?? "").replace(/[,\s₩원]/g, "");
+    if (s === "") return { ok: false, error: "금액을 입력하세요." };
+    if (!/^\d+$/.test(s)) return { ok: false, error: "숫자만 입력하세요 (원 단위 정수)." };
+    const n = Number(s);
+    if (n <= 0) return { ok: false, error: "0원보다 큰 금액을 입력하세요." };
+    if (n > MAX_PRICE) return { ok: false, error: "금액이 너무 큽니다." };
+    return { ok: true, value: n };
+  }
+
+  function parsePeople(raw) {
+    const s = String(raw ?? "").trim();
+    if (s === "") return { ok: false, error: "인원수를 입력하세요." };
+    if (!/^\d+$/.test(s)) return { ok: false, error: "인원수는 1 이상의 정수여야 합니다." };
+    const n = Number(s);
+    if (n < 1) return { ok: false, error: "인원수는 1명 이상이어야 합니다." };
+    if (n > MAX_PEOPLE) return { ok: false, error: `인원수는 최대 ${MAX_PEOPLE}명입니다.` };
+    return { ok: true, value: n };
+  }
+
+  /**
+   * Computes tip, total and per-person share in whole won.
+   * Tip is rounded to the nearest won. Per-person is rounded UP so the group
+   * never under-pays; `extra` is how much the group over-collects (0 … people-1).
+   */
+  function calcTip(priceRaw, pct, peopleRaw) {
+    const errors = {};
+    const p = parseWon(priceRaw);
+    if (!p.ok) errors.price = p.error;
+    if (!TIP_OPTIONS.includes(pct)) errors.pct = "지원하지 않는 팁 비율입니다.";
+    const n = parsePeople(peopleRaw);
+    if (!n.ok) errors.people = n.error;
+    if (Object.keys(errors).length) return { ok: false, errors };
+
+    const price = p.value, people = n.value;
+    const tip = Math.round(price * pct / 100);
+    const total = price + tip;
+    const perPerson = Math.ceil(total / people);
+    const extra = perPerson * people - total;
+    return { ok: true, price, pct, people, tip, total, perPerson, tipPerPerson: tip / people, extra };
+  }
+
+  // ================= Checks (each returns pass/fail) =================
+  const CHECKS = [
+    ["10,000원 · 15% 팁", () => { const r = calcTip("10000", 15, "1"); return expectEq({ tip: r.tip, total: r.total }, { tip: 1500, total: 11500 }); }],
+    ["25,000원 · 10% 팁", () => { const r = calcTip("25000", 10, "1"); return expectEq({ tip: r.tip, total: r.total }, { tip: 2500, total: 27500 }); }],
+    ["33,333원 · 20% 팁은 반올림", () => { const r = calcTip("33333", 20, "1"); return expectEq({ tip: r.tip, total: r.total }, { tip: 6667, total: 40000 }); }],
+    ["1명이면 1인당 금액 = 총 금액", () => { const r = calcTip("58000", 15, "1"); return expectEq({ perPerson: r.perPerson, extra: r.extra }, { perPerson: r.total, extra: 0 }); }],
+    ["4명이 정확히 나눠지는 경우", () => { const r = calcTip("40000", 10, "4"); return expectEq({ total: r.total, perPerson: r.perPerson, extra: r.extra }, { total: 44000, perPerson: 11000, extra: 0 }); }],
+    ["3명으로 나눌 때 올림 처리", () => { const r = calcTip("10000", 15, "3"); return expectEq({ total: r.total, perPerson: r.perPerson, extra: r.extra }, { total: 11500, perPerson: 3834, extra: 2 }); }],
+    ["쉼표가 포함된 금액 입력 허용", () => { const r = calcTip("1,234,000", 10, "2"); return expectEq({ ok: r.ok, price: r.price, tip: r.tip }, { ok: true, price: 1234000, tip: 123400 }); }],
+    ["빈 금액은 오류", () => expectError(calcTip("", 15, "2"), "price")],
+    ["0원은 오류", () => expectError(calcTip("0", 15, "2"), "price")],
+    ["음수 금액은 오류", () => expectError(calcTip("-500", 15, "2"), "price")],
+    ["숫자가 아닌 금액은 오류", () => expectError(calcTip("abc", 15, "2"), "price")],
+    ["소수 금액은 오류", () => expectError(calcTip("1000.5", 15, "2"), "price")],
+    ["인원 0명은 오류", () => expectError(calcTip("10000", 15, "0"), "people")],
+    ["인원 2.5명은 오류", () => expectError(calcTip("10000", 15, "2.5"), "people")],
+    [`인원 ${MAX_PEOPLE + 1}명은 오류`, () => expectError(calcTip("10000", 15, String(MAX_PEOPLE + 1)), "people")],
+    ["지원하지 않는 팁 비율(25%)은 오류", () => expectError(calcTip("10000", 25, "2"), "pct")],
+    ["불변식: 1인당 × 인원 ≥ 총액, 초과분 < 인원", () => {
+      let cases = 0;
+      for (const price of [1, 7, 999, 12345, 58000, 99999, 1000003]) {
+        for (const pct of TIP_OPTIONS) {
+          for (let people = 1; people <= 12; people++) {
+            const r = calcTip(String(price), pct, String(people));
+            cases++;
+            if (!(r.ok && r.perPerson * r.people >= r.total && r.extra >= 0 && r.extra < r.people && r.total === r.price + r.tip)) {
+              return { pass: false, detail: `실패: ${price}원 · ${pct}% · ${people}명` };
+            }
+          }
+        }
+      }
+      return { pass: true, detail: `${cases}개 조합 확인` };
+    }],
+  ];
+
+  function expectEq(actual, expected) {
+    const a = JSON.stringify(actual), e = JSON.stringify(expected);
+    return { pass: a === e, detail: a === e ? `<code>${e}</code>` : `기대 <code>${e}</code> · 실제 <code>${a}</code>` };
+  }
+  function expectError(r, field) {
+    const pass = !r.ok && !!r.errors[field];
+    return { pass, detail: pass ? `“${r.errors[field]}”` : `${field} 오류가 발생해야 함` };
+  }
+
+  /** Runs every check; returns [{ name, pass, detail }]. Also exposed as window.runTipChecks(). */
+  function runChecks() {
+    return CHECKS.map(([name, fn]) => {
+      try { const r = fn(); return { name, pass: !!r.pass, detail: r.detail || "" }; }
+      catch (e) { return { name, pass: false, detail: "예외: " + e.message }; }
+    });
+  }
+  window.calcTip = calcTip;
+  window.runTipChecks = runChecks;
+
+  // ================= UI =================
+  const $ = id => document.getElementById(id);
+  const won = n => "₩" + Math.round(n).toLocaleString("ko-KR");
+  const ICON = {
+    pass: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+    fail: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  };
+
+  $("today").textContent = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+
+  let pct = 15;
+
+  function setHint(id, boxId, msg) {
+    const el = $(id);
+    el.classList.toggle("err", !!msg);
+    el.innerHTML = msg ? ICON.fail + msg : "";
+    $(boxId).classList.toggle("invalid", !!msg);
+  }
+
+  function update() {
+    const r = calcTip($("price").value, pct, $("people").value);
+    const errs = r.ok ? {} : r.errors;
+    setHint("priceHint", "priceBox", errs.price);
+    setHint("peopleHint", "peopleBox", errs.people);
+    $("price").setAttribute("aria-invalid", !!errs.price);
+    $("people").setAttribute("aria-invalid", !!errs.people);
+
+    const n = parsePeople($("people").value);
+    $("minus").disabled = !n.ok || n.value <= 1;
+    $("plus").disabled = n.ok && n.value >= MAX_PEOPLE;
+    $("rTipLbl").textContent = `팁 (${pct}%)`;
+
+    if (!r.ok) {
+      ["perPerson", "rPrice", "rTip", "rTipPer", "rTotal"].forEach(id => $(id).textContent = "–");
+      $("perNote").textContent = "입력값을 확인하세요.";
+      $("heroPeople").textContent = "";
+      $("outMeta").textContent = "";
+      $("bPrice").style.flexGrow = 1; $("bTip").style.flexGrow = 0;
+      return;
+    }
+    $("perPerson").textContent = won(r.perPerson);
+    $("heroPeople").textContent = `${r.people}명 기준`;
+    $("perNote").textContent = r.people === 1
+      ? "혼자 계산합니다."
+      : r.extra > 0
+        ? `원 단위 올림 · 모두 내면 ${won(r.extra)} 남습니다.`
+        : "정확히 나누어 떨어집니다.";
+    $("rPrice").textContent = won(r.price);
+    $("rTip").textContent = won(r.tip);
+    $("rTipPer").textContent = won(Math.ceil(r.tipPerPerson));
+    $("rTotal").textContent = won(r.total);
+    $("outMeta").textContent = `팁 ${r.pct}% · ${r.people}명`;
+    $("bPrice").style.flexGrow = r.price; $("bTip").style.flexGrow = r.tip;
+  }
+
+  // Live thousands-separator formatting that keeps the caret in place.
+  $("price").addEventListener("input", e => {
+    const el = e.target, raw = el.value;
+    if (/^[\d,]*$/.test(raw) && raw.replace(/,/g, "") !== "") {
+      const digitsBefore = raw.slice(0, el.selectionStart).replace(/,/g, "").length;
+      const digits = raw.replace(/,/g, "").replace(/^0+(?=\d)/, "");
+      const formatted = Number(digits) <= MAX_PRICE ? Number(digits).toLocaleString("en-US") : digits;
+      el.value = formatted;
+      let pos = 0, seen = 0;
+      while (pos < formatted.length && seen < digitsBefore) { if (formatted[pos] !== ",") seen++; pos++; }
+      el.setSelectionRange(pos, pos);
+    }
+    update();
+  });
+  $("people").addEventListener("input", update);
+
+  $("tipSeg").addEventListener("click", e => {
+    const b = e.target.closest("button[data-pct]");
+    if (!b) return;
+    pct = Number(b.dataset.pct);
+    $("tipSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    update();
+  });
+
+  const step = d => {
+    const n = parsePeople($("people").value);
+    const next = Math.min(MAX_PEOPLE, Math.max(1, (n.ok ? n.value : 1) + d));
+    $("people").value = next;
+    update();
+  };
+  $("minus").addEventListener("click", () => step(-1));
+  $("plus").addEventListener("click", () => step(1));
+
+  function renderChecks() {
+    const results = runChecks();
+    const passed = results.filter(r => r.pass).length;
+    const allPass = passed === results.length;
+    $("chkRows").innerHTML = results.map((r, i) => `<tr>
+      <td class="idx">${i + 1}</td>
+      <td>${r.name}</td>
+      <td class="detail">${r.detail}</td>
+      <td><span class="status ${r.pass ? "pass" : "fail"}">${ICON[r.pass ? "pass" : "fail"]}${r.pass ? "통과" : "실패"}</span></td>
+    </tr>`).join("");
+    const s = $("chkSummary");
+    s.className = "summary " + (allPass ? "pass" : "fail");
+    s.innerHTML = `${ICON[allPass ? "pass" : "fail"]}${passed} / ${results.length} 통과`;
+  }
+  $("rerun").addEventListener("click", renderChecks);
+
+  $("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const isDark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = isDark ? "light" : "dark";
+  });
+
+  update();
+  renderChecks();
+})();
+</script>
+</body>
+</html>
